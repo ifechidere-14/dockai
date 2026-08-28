@@ -1,6 +1,8 @@
 import json
 import uuid
 from django.http import FileResponse, JsonResponse
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -22,6 +24,33 @@ def serialize(study):
 
 def health(request):
     return JsonResponse({'status': 'ok', 'service': 'dockai-api'})
+
+
+@csrf_exempt
+def auth_view(request):
+    if request.method == 'GET':
+        user = request.user
+        return JsonResponse({'authenticated': user.is_authenticated, 'username': user.username if user.is_authenticated else None})
+    payload = json.loads(request.body or '{}')
+    action = payload.get('action')
+    if action == 'logout':
+        logout(request)
+        return JsonResponse({'authenticated': False})
+    if action == 'register':
+        username = payload.get('username', '').strip()
+        password = payload.get('password', '')
+        if not username or len(password) < 8:
+            return JsonResponse({'error': 'Username is required and password must contain at least 8 characters.'}, status=400)
+        if User.objects.filter(username=username).exists():
+            return JsonResponse({'error': 'That username is already registered.'}, status=409)
+        user = User.objects.create_user(username=username, password=password)
+        login(request, user)
+        return JsonResponse({'authenticated': True, 'username': user.username}, status=201)
+    user = authenticate(username=payload.get('username', ''), password=payload.get('password', ''))
+    if not user:
+        return JsonResponse({'error': 'Invalid username or password.'}, status=401)
+    login(request, user)
+    return JsonResponse({'authenticated': True, 'username': user.username})
 
 
 @csrf_exempt

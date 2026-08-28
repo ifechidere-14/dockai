@@ -17,7 +17,7 @@ export default function WorkspacePage({ page }: { page: 'Studies' | 'Worklist' |
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
   const [saved, setSaved] = useState(false);
 
-  const loadStudies = () => { setLoading(true); fetch(`${API_URL}/studies/`).then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setStudies(data.studies); setApiStatus('online'); }).catch(() => { setApiStatus('offline'); setMessage('The imaging API is unavailable. Check the Django service URL.'); }).finally(() => setLoading(false)); };
+  const loadStudies = () => { setLoading(true); fetch(`${API_URL}/studies/`, {credentials:'include'}).then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setStudies(data.studies); setApiStatus('online'); }).catch(() => { setApiStatus('offline'); setMessage('The imaging API is unavailable. Check the Django service URL.'); }).finally(() => setLoading(false)); };
   useEffect(() => { loadStudies(); }, []);
   const filtered = studies.filter((study) => `${study.patient_name} ${study.patient_id} ${study.modality}`.toLowerCase().includes(query.toLowerCase()) && (status === 'all' || study.status === status));
   const update = async (id: number, nextStatus: string) => { const response = await fetch(`${API_URL}/studies/${id}/`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({status: nextStatus}) }); if (response.ok) loadStudies(); else setMessage('Could not save the study update.'); };
