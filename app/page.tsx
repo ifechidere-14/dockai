@@ -1,0 +1,94 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Activity, Bell, CalendarDays, Check, ChevronDown, ClipboardList, FileImage, FileText, Filter, HelpCircle, Home, Maximize2, MoreHorizontal, PanelLeft, Search, Settings, SlidersHorizontal, Upload, UserRound, ZoomIn, ZoomOut } from 'lucide-react';
+
+type FindingData = { label: string; description: string; confidence: number };
+type Study = { id: number | string; name: string; patient_id?: string; type: string; age: string; time: string; status: string; initials: string; model_confidence?: number; primary_assessment?: string; findings?: FindingData[] };
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+const toStudy = (study: { id: number; patient_name: string; patient_id: string; modality: string; age: number; status: string; model_confidence: number; primary_assessment: string; findings: FindingData[]; created_at: string }): Study => ({ id: study.id, name: study.patient_name, patient_id: study.patient_id, type: study.modality, age: `${study.age} yrs`, time: new Date(study.created_at).toLocaleString(), status: study.status === 'reviewed' ? 'Reviewed' : study.status === 'escalated' ? 'Escalated' : study.status === 'analyzed' ? 'Needs review' : study.status, initials: study.patient_name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase(), model_confidence: study.model_confidence, primary_assessment: study.primary_assessment, findings: study.findings });
+
+export default function HomePage() {
+  const [studies, setStudies] = useState<Study[]>([]);
+  const [selected, setSelected] = useState<Study | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [zoom, setZoom] = useState(100);
+  const [activeNav, setActiveNav] = useState('Overview');
+  const [fileName, setFileName] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch(`${API_URL}/studies/`).then(async (response) => {
+      if (!response.ok) throw new Error('Unable to load studies');
+      const data = await response.json();
+      const loadedStudies = data.studies.map(toStudy);
+      setStudies(loadedStudies);
+      setSelected(loadedStudies[0] || null);
+    }).catch(() => setError('The imaging API is unavailable. Start Django or check the Render API URL.')).finally(() => setLoading(false));
+  }, []);
+
+  async function uploadStudy(file: File) {
+    setFileName(file.name);
+    setError('');
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      const response = await fetch(`${API_URL}/studies/`, { method: 'POST', body: formData });
+      if (!response.ok) throw new Error('Upload failed');
+      const created = toStudy(await response.json());
+      setStudies((currentStudies) => [created, ...currentStudies]);
+      setSelected(created);
+      setReviewed(false);
+    } catch { setError('Study upload failed. Confirm the Django API is running and try again.'); }
+  }
+
+  async function updateStatus(status: 'reviewed' | 'escalated') {
+    if (!selected) return;
+    setError('');
+    try {
+      const response = await fetch(`${API_URL}/studies/${selected.id}/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!response.ok) throw new Error('Update failed');
+      const updated = toStudy(await response.json());
+      setSelected(updated);
+      setStudies((currentStudies) => currentStudies.map((study) => study.id === updated.id ? updated : study));
+      setReviewed(status === 'reviewed');
+    } catch { setError('The review decision could not be saved.'); }
+  }
+
+  const activeStudy = selected || { id: '-', name: 'No studies yet', type: 'Upload a study to begin', age: '-', time: '-', status: 'Needs review', initials: '-' };
+  const findings = activeStudy.findings || [];
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark">+</div><span>dockai</span></div>
+      <nav>
+        <p className="nav-label">Workspace</p>
+        <NavItem icon={<Home size={16}/>} label="Overview" active={activeNav === 'Overview'} onClick={() => setActiveNav('Overview')} />
+        <NavItem icon={<FileImage size={16}/>} label="Studies" active={activeNav === 'Studies'} onClick={() => setActiveNav('Studies')} />
+        <NavItem icon={<ClipboardList size={16}/>} label="Worklist" active={activeNav === 'Worklist'} onClick={() => setActiveNav('Worklist')} />
+        <NavItem icon={<FileText size={16}/>} label="Reports" active={activeNav === 'Reports'} onClick={() => setActiveNav('Reports')} />
+        <p className="nav-label" style={{marginTop:34}}>Manage</p>
+        <NavItem icon={<Settings size={16}/>} label="Settings" active={activeNav === 'Settings'} onClick={() => setActiveNav('Settings')} />
+        <NavItem icon={<HelpCircle size={16}/>} label="Support" active={activeNav === 'Support'} onClick={() => setActiveNav('Support')} />
+      </nav>
+      <div className="sidebar-bottom"><div className="user-row"><div className="avatar">JC</div><div><strong>Dr. Jordan Chen</strong><br/><span style={{color:'#87a79d',fontSize:10}}>Radiology · Online</span></div></div></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div><div className="eyebrow">Thursday, August 27, 2026</div><h1>Good morning, Jordan.</h1><p className="subtle">Here is your imaging workspace for today.</p></div><div className="top-actions"><button className="icon-button" aria-label="Search"><Search size={16}/></button><button className="icon-button" aria-label="Notifications"><Bell size={16}/></button><label className="primary-button"><Upload size={15}/><span>{fileName || 'Upload study'}</span><input type="file" accept=".dcm,.png,.jpg,.jpeg" onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadStudy(file); }} style={{display:'none'}} /></label></div></header>
+      {error && <p role="alert" style={{background:'#fff1e9',border:'1px solid #f0d1c2',color:'#945d43',borderRadius:6,padding:'10px 13px',fontSize:11,margin:'-13px 0 20px'}}>{error}</p>}
+      <section className="stats"><Stat label="Studies today" value="24" trend="↑ 12%" icon={<CalendarDays size={15}/>} /><Stat label="Awaiting review" value="07" trend="3 urgent" icon={<ClipboardList size={15}/>} /><Stat label="Avg. turnaround" value="18m" trend="↓ 4m" icon={<Activity size={15}/>} /><Stat label="Agreement rate" value="94.8%" trend="↑ 2.1%" icon={<Check size={15}/>} /></section>
+      <div className="content-grid">
+        <section className="panel"><div className="panel-header"><div><h2 className="panel-title">Current study</h2><span className="panel-meta">AI-assisted review · configured provider</span></div><button className="icon-button" aria-label="More options"><MoreHorizontal size={16}/></button></div><div className="viewer"><div className="xray-stage" style={{transform:`scale(${zoom / 100})`, transformOrigin:'center'}}><span className="scan-label">PA · THORAX · {activeStudy.id}</span><div className="lung left"/><div className="lung right"/><span className="scan-id">DICOM / {activeStudy.time}</span></div><div className="viewer-controls"><button aria-label="Zoom out" onClick={() => setZoom(Math.max(70, zoom - 10))}><ZoomOut size={14}/></button><button aria-label="Zoom in" onClick={() => setZoom(Math.min(140, zoom + 10))}><ZoomIn size={14}/></button><button aria-label="Fullscreen"><Maximize2 size={14}/></button><span className="zoom">{zoom}%</span><button aria-label="Image settings"><SlidersHorizontal size={14}/></button></div></div><div className="panel-header" style={{borderTop:'1px solid var(--line)'}}><h2 className="panel-title">AI findings</h2><span className="panel-meta">{findings.length} observations</span></div><div className="findings">{findings.length ? findings.map((finding, index) => <Finding key={`${finding.label}-${index}`} color={finding.confidence > 70 ? 'orange' : 'yellow'} title={finding.label} copy={finding.description} confidence={`${finding.confidence}%`} green={finding.confidence === 0} />) : <p className="subtle" style={{padding:'16px 0'}}>No model findings returned.</p>}</div></section>
+        <aside><section className="panel review-panel"><div className="panel-header"><div><h2 className="panel-title">Review decision</h2><span className="panel-meta">Requires clinician confirmation</span></div><Filter size={15} color="#71817e" /></div><div className="review-body"><div className="patient"><div className="patient-avatar">{activeStudy.initials}</div><div><p className="patient-name">{activeStudy.name}</p><p className="patient-detail">{activeStudy.id} · {activeStudy.age} · Female</p></div><span className="status">{reviewed ? 'Reviewed' : 'Pending'}</span></div><div className="score-wrap"><div className="score"><strong>{activeStudy.model_confidence || 0}%</strong></div><div className="score-copy"><h3>Model confidence</h3><p>Moderate confidence.<br/>Clinical context recommended.</p></div></div><div className="assessment"><span className="assessment-label">Primary assessment</span><strong>{activeStudy.primary_assessment || 'Review recommended'}</strong><p>Findings may indicate an infectious process. Compare prior studies and assess symptoms.</p><small style={{display:'block',marginTop:10,color:'var(--mint-dark)',fontSize:10,fontWeight:700}}>Decision support only · clinician judgment required</small></div><div className="actions"><button className="approve" onClick={() => updateStatus('reviewed')} disabled={!selected}><Check size={14} style={{verticalAlign:'middle',marginRight:5}}/> Confirm review</button><button className="flag" onClick={() => updateStatus('escalated')} disabled={!selected}><MoreHorizontal size={14} style={{verticalAlign:'middle',marginRight:5}}/> Escalate</button></div></div></section>
+          <section className="panel activity"><div className="panel-header"><h2 className="panel-title">Recent activity</h2><button style={{border:0,background:'transparent',color:'var(--mint-dark)',fontSize:11,fontWeight:700}}>View all</button></div><div className="activity-list"><ActivityItem icon={<Check size={13}/>} copy="You confirmed Jon Bell's study" time="34 min ago" /><ActivityItem icon={<Upload size={13}/>} copy="New study uploaded to worklist" time="1 hr ago" /><ActivityItem icon={<UserRound size={13}/>} copy="Dr. Patel joined your team" time="Yesterday" /></div></section>
+        </aside>
+      </div>
+      <section className="panel" style={{marginTop:22}}><div className="panel-header"><div><h2 className="panel-title">Today&apos;s worklist</h2><span className="panel-meta">{loading ? 'Loading studies...' : `${studies.length} recent studies`}</span></div><button className="icon-button" aria-label="Filter worklist"><Filter size={15}/></button></div>{studies.map(study => <button key={study.id} onClick={() => {setSelected(study); setReviewed(study.status === 'Reviewed')}} style={{display:'grid',gridTemplateColumns:'38px 1fr 1fr 120px 100px',alignItems:'center',gap:14,width:'100%',padding:'13px 20px',background:selected?.id===study.id?'#f4faf5':'white',border:0,borderBottom:'1px solid #edf1ee',textAlign:'left'}}><div className="patient-avatar" style={{width:32,height:32,fontSize:10}}>{study.initials}</div><div><strong style={{fontSize:12}}>{study.name}</strong><span style={{display:'block',fontSize:10,color:'var(--muted)',marginTop:3}}>{study.id} · {study.type}</span></div><span style={{fontSize:11,color:'var(--muted)'}}>{study.time}</span><span className={study.status==='Reviewed'?'green-text':''} style={{fontSize:10,fontWeight:700}}>{study.status}</span><ChevronDown size={14} color="#90a09a" style={{justifySelf:'end'}} /></button>)}</section>
+    </main>
+  </div>
+}
+function NavItem({icon,label,active,onClick}:{icon:React.ReactNode,label:string,active:boolean,onClick:()=>void}) { return <button className={`nav-link ${active?'active':''}`} onClick={onClick}>{icon}<span>{label}</span></button> }
+function Stat({label,value,trend,icon}:{label:string,value:string,trend:string,icon:React.ReactNode}) { return <div className="stat"><div className="stat-head"><span>{label}</span>{icon}</div><div className="stat-value">{value} <span className="stat-trend">{trend}</span></div></div> }
+function Finding({color,title,copy,confidence,green=false}:{color:string,title:string,copy:string,confidence:string,green?:boolean}) { return <div className="finding"><div className={`dot ${green?'green':color==='yellow'?'yellow':''}`}/><div><h3>{title}</h3><p>{copy}</p></div><span className={`confidence ${green?'green-text':''}`}>{confidence}</span></div> }
+function ActivityItem({icon,copy,time}:{icon:React.ReactNode,copy:string,time:string}) { return <div className="activity-item"><div className="activity-icon">{icon}</div><div className="activity-copy">{copy}<span>{time}</span></div></div> }
