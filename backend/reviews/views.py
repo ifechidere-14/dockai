@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from .models import Study
+from .models import Study, StudyEvent
 from .inference import analyze_study
 
 
@@ -12,8 +12,10 @@ def serialize(study):
     return {
         'id': study.id, 'patient_name': study.patient_name, 'patient_id': study.patient_id,
         'modality': study.modality, 'age': study.age, 'status': study.status,
+        'priority': study.priority, 'assigned_to': study.assigned_to,
         'model_confidence': float(study.model_confidence), 'primary_assessment': study.primary_assessment,
-        'findings': study.findings, 'created_at': study.created_at.isoformat(),
+        'findings': study.findings, 'clinical_notes': study.clinical_notes, 'draft_report': study.draft_report,
+        'created_at': study.created_at.isoformat(),
     }
 
 
@@ -32,6 +34,8 @@ def study_list(request):
             patient_id=request.POST.get('patient_id', f'DK-{uuid.uuid4().hex[:8].upper()}'),
             modality=request.POST.get('modality', 'Chest X-ray'),
             age=int(request.POST.get('age', 0) or 0),
+            priority=request.POST.get('priority', 'routine'),
+            assigned_to=request.POST.get('assigned_to', 'Dr. Jordan Chen'),
             image=uploaded_file,
             status='analyzing',
             primary_assessment='Analysis in progress',
@@ -42,6 +46,7 @@ def study_list(request):
         study.primary_assessment = result['assessment']
         study.findings = result['findings']
         study.save(update_fields=['status', 'model_confidence', 'primary_assessment', 'findings'])
+        StudyEvent.objects.create(study=study, event_type='analysis', message='Study uploaded and analyzed')
         return JsonResponse(serialize(study), status=201)
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
@@ -59,5 +64,11 @@ def study_detail(request, study_id):
             study.status = payload['status']
             study.reviewed_at = timezone.now() if payload['status'] != 'pending' else None
             study.save(update_fields=['status', 'reviewed_at'])
+            StudyEvent.objects.create(study=study, event_type=payload['status'], message=f"Study marked {payload['status']}")
+        for field in ('priority', 'assigned_to', 'clinical_notes', 'draft_report'):
+            if field in payload:
+                setattr(study, field, payload[field])
+        if any(field in payload for field in ('priority', 'assigned_to', 'clinical_notes', 'draft_report')):
+            study.save(update_fields=[field for field in ('priority', 'assigned_to', 'clinical_notes', 'draft_report') if field in payload])
         return JsonResponse(serialize(study))
     return JsonResponse({'error': 'Method not allowed'}, status=405)

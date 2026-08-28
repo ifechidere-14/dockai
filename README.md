@@ -11,6 +11,8 @@ Clinician-facing X-ray review workspace built with Next.js and Django.
 
 `backend/schema.sql` is an optional manual Retool provisioning script; use it instead of the Django migration, not in addition to it. The frontend currently includes realistic seeded presentation data and is ready to replace with `GET /api/studies/` and `PATCH /api/studies/:id/` calls. This tool is decision support only; clinical diagnosis must remain with a qualified clinician.
 
+The current MVP includes live study loading, upload and inference status, searchable and filterable worklists, priority and assignment, notes, draft reports, text export, review/escalation actions, dynamic metrics, and persisted audit events.
+
 ## Deploy on Render Free
 
 1. Push this repository to GitHub and create a Render Blueprint from `render.yaml`.
