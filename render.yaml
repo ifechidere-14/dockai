@@ -1,5 +1,16 @@
 services:
   - type: web
+    name: dockai-model
+    runtime: python
+    plan: free
+    buildCommand: pip install -r model-service/requirements.txt
+    startCommand: uvicorn app:app --app-dir model-service --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_API_KEY
+        generateValue: true
+
+  - type: web
     name: dockai-api
     runtime: python
     plan: free
@@ -19,6 +30,13 @@ services:
         value: "https://dockai-web.onrender.com"
       - key: CSRF_TRUSTED_ORIGINS
         value: "https://dockai-web.onrender.com"
+      - key: INFERENCE_API_URL
+        value: "https://dockai-model.onrender.com"
+      - key: MODEL_API_KEY
+        fromService:
+          type: web
+          name: dockai-model
+          envVarKey: MODEL_API_KEY
 
   - type: web
     name: dockai-web

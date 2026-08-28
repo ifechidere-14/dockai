@@ -5,7 +5,7 @@ from urllib import request
 
 def analyze_study(uploaded_file):
     """Call the configured inference service without inventing clinical findings."""
-    inference_url = os.getenv('INFERENCE_API_URL')
+    inference_url = os.getenv('INFERENCE_API_URL', '').rstrip('/')
     if not inference_url:
         return {
             'status': 'model_unavailable',
@@ -20,10 +20,14 @@ def analyze_study(uploaded_file):
 
     payload = uploaded_file.read()
     uploaded_file.seek(0)
+    headers = {'Content-Type': uploaded_file.content_type or 'application/octet-stream'}
+    model_api_key = os.getenv('MODEL_API_KEY')
+    if model_api_key:
+        headers['Authorization'] = f'Bearer {model_api_key}'
     request_body = request.Request(
-        inference_url,
+        f'{inference_url}/predict' if not inference_url.endswith('/predict') else inference_url,
         data=payload,
-        headers={'Content-Type': uploaded_file.content_type or 'application/octet-stream'},
+        headers=headers,
         method='POST',
     )
     try:
