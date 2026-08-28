@@ -1,6 +1,6 @@
 import json
 import uuid
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -15,6 +15,7 @@ def serialize(study):
         'priority': study.priority, 'assigned_to': study.assigned_to,
         'model_confidence': float(study.model_confidence), 'primary_assessment': study.primary_assessment,
         'findings': study.findings, 'clinical_notes': study.clinical_notes, 'draft_report': study.draft_report,
+        'image_url': f'/api/studies/{study.id}/image/' if study.image else None,
         'created_at': study.created_at.isoformat(),
     }
 
@@ -72,3 +73,10 @@ def study_detail(request, study_id):
             study.save(update_fields=[field for field in ('priority', 'assigned_to', 'clinical_notes', 'draft_report') if field in payload])
         return JsonResponse(serialize(study))
     return JsonResponse({'error': 'Method not allowed'}, status=405)
+
+
+def study_image(request, study_id):
+    study = get_object_or_404(Study, id=study_id)
+    if not study.image:
+        return JsonResponse({'error': 'No image attached to this study.'}, status=404)
+    return FileResponse(study.image.open('rb'), content_type='application/octet-stream')
