@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Activity, Bell, CalendarDays, Check, ChevronDown, ClipboardList, FileImage, FileText, Filter, HelpCircle, Home, Maximize2, MoreHorizontal, RefreshCw, Search, Settings, SlidersHorizontal, Upload, UserRound, ZoomIn, ZoomOut } from 'lucide-react';
 
 type FindingData = { label: string; description: string; confidence: number };
@@ -81,13 +82,13 @@ export default function HomePage() {
       <div className="brand"><div className="brand-mark">+</div><span>dockai</span></div>
       <nav>
         <p className="nav-label">Workspace</p>
-        <NavItem icon={<Home size={16}/>} label="Overview" active={activeNav === 'Overview'} onClick={() => setActiveNav('Overview')} />
-        <NavItem icon={<FileImage size={16}/>} label="Studies" active={activeNav === 'Studies'} onClick={() => setActiveNav('Studies')} />
-        <NavItem icon={<ClipboardList size={16}/>} label="Worklist" active={activeNav === 'Worklist'} onClick={() => setActiveNav('Worklist')} />
-        <NavItem icon={<FileText size={16}/>} label="Reports" active={activeNav === 'Reports'} onClick={() => setActiveNav('Reports')} />
+        <NavItem icon={<Home size={16}/>} label="Overview" href="/" active={activeNav === 'Overview'} onClick={() => setActiveNav('Overview')} />
+        <NavItem icon={<FileImage size={16}/>} label="Studies" href="/studies" active={activeNav === 'Studies'} onClick={() => setActiveNav('Studies')} />
+        <NavItem icon={<ClipboardList size={16}/>} label="Worklist" href="/worklist" active={activeNav === 'Worklist'} onClick={() => setActiveNav('Worklist')} />
+        <NavItem icon={<FileText size={16}/>} label="Reports" href="/reports" active={activeNav === 'Reports'} onClick={() => setActiveNav('Reports')} />
         <p className="nav-label" style={{marginTop:34}}>Manage</p>
-        <NavItem icon={<Settings size={16}/>} label="Settings" active={activeNav === 'Settings'} onClick={() => setActiveNav('Settings')} />
-        <NavItem icon={<HelpCircle size={16}/>} label="Support" active={activeNav === 'Support'} onClick={() => setActiveNav('Support')} />
+        <NavItem icon={<Settings size={16}/>} label="Settings" href="/settings" active={activeNav === 'Settings'} onClick={() => setActiveNav('Settings')} />
+        <NavItem icon={<HelpCircle size={16}/>} label="Support" href="/support" active={activeNav === 'Support'} onClick={() => setActiveNav('Support')} />
       </nav>
       <div className="sidebar-bottom"><div className="user-row"><div className="avatar">JC</div><div><strong>Dr. Jordan Chen</strong><br/><span style={{color:'#87a79d',fontSize:10}}>Radiology · Online</span></div></div></div>
     </aside>
@@ -105,7 +106,7 @@ export default function HomePage() {
     </main>
   </div>
 }
-function NavItem({icon,label,active,onClick}:{icon:React.ReactNode,label:string,active:boolean,onClick:()=>void}) { return <button className={`nav-link ${active?'active':''}`} onClick={onClick}>{icon}<span>{label}</span></button> }
+function NavItem({icon,label,href,active,onClick}:{icon:React.ReactNode,label:string,href:string,active:boolean,onClick:()=>void}) { return <Link className={`nav-link ${active?'active':''}`} href={href} onClick={onClick}>{icon}<span>{label}</span></Link> }
 function Stat({label,value,trend,icon}:{label:string,value:string,trend:string,icon:React.ReactNode}) { return <div className="stat"><div className="stat-head"><span>{label}</span>{icon}</div><div className="stat-value">{value} <span className="stat-trend">{trend}</span></div></div> }
 function Finding({color,title,copy,confidence,green=false}:{color:string,title:string,copy:string,confidence:string,green?:boolean}) { return <div className="finding"><div className={`dot ${green?'green':color==='yellow'?'yellow':''}`}/><div><h3>{title}</h3><p>{copy}</p></div><span className={`confidence ${green?'green-text':''}`}>{confidence}</span></div> }
 function ActivityItem({icon,copy,time}:{icon:React.ReactNode,copy:string,time:string}) { return <div className="activity-item"><div className="activity-icon">{icon}</div><div className="activity-copy">{copy}<span>{time}</span></div></div> }
