@@ -80,3 +80,17 @@ def study_image(request, study_id):
     if not study.image:
         return JsonResponse({'error': 'No image attached to this study.'}, status=404)
     return FileResponse(study.image.open('rb'), content_type='application/octet-stream')
+
+
+def activity_list(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    events = StudyEvent.objects.select_related('study')[:30]
+    return JsonResponse({'events': [{
+        'id': event.id,
+        'event_type': event.event_type,
+        'message': event.message,
+        'study_id': event.study_id,
+        'patient_name': event.study.patient_name,
+        'created_at': event.created_at.isoformat(),
+    } for event in events]})
