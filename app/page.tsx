@@ -32,7 +32,8 @@ export default function HomePage() {
   const [uploadPriority, setUploadPriority] = useState('routine');
 
   useEffect(() => {
-    fetch(`${API_URL}/studies/`).then(async (response) => {
+    fetch(`${API_URL}/studies/`, {credentials:'include'}).then(async (response) => {
+      if (response.status === 401) { window.location.href = '/login'; throw new Error('Authentication required'); }
       if (!response.ok) throw new Error('Unable to load studies');
       const data = await response.json();
       const loadedStudies = data.studies.map(toStudy);
@@ -54,7 +55,7 @@ export default function HomePage() {
     formData.append('age', metadata.age || '0');
     formData.append('priority', metadata.priority);
     try {
-      const response = await fetch(`${API_URL}/studies/`, { method: 'POST', body: formData });
+      const response = await fetch(`${API_URL}/studies/`, { method: 'POST', credentials:'include', body: formData });
       if (!response.ok) throw new Error('Upload failed');
       const created = toStudy(await response.json());
       setStudies((currentStudies) => [created, ...currentStudies]);
@@ -71,7 +72,7 @@ export default function HomePage() {
     if (!selected) return;
     setError('');
     try {
-      const response = await fetch(`${API_URL}/studies/${selected.id}/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const response = await fetch(`${API_URL}/studies/${selected.id}/`, { method: 'PATCH', credentials:'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       if (!response.ok) throw new Error('Update failed');
       const updated = toStudy(await response.json());
       setSelected(updated);

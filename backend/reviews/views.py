@@ -26,6 +26,12 @@ def health(request):
     return JsonResponse({'status': 'ok', 'service': 'dockai-api'})
 
 
+def require_clinician(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Authentication required.'}, status=401)
+    return None
+
+
 @csrf_exempt
 def auth_view(request):
     if request.method == 'GET':
@@ -55,6 +61,9 @@ def auth_view(request):
 
 @csrf_exempt
 def study_list(request):
+    access_error = require_clinician(request)
+    if access_error:
+        return access_error
     if request.method == 'POST':
         uploaded_file = request.FILES.get('image')
         if not uploaded_file:
@@ -85,6 +94,9 @@ def study_list(request):
 
 @csrf_exempt
 def study_detail(request, study_id):
+    access_error = require_clinician(request)
+    if access_error:
+        return access_error
     study = get_object_or_404(Study, id=study_id)
     if request.method == 'GET':
         return JsonResponse(serialize(study))
@@ -105,6 +117,9 @@ def study_detail(request, study_id):
 
 
 def study_image(request, study_id):
+    access_error = require_clinician(request)
+    if access_error:
+        return access_error
     study = get_object_or_404(Study, id=study_id)
     if not study.image:
         return JsonResponse({'error': 'No image attached to this study.'}, status=404)
@@ -112,6 +127,9 @@ def study_image(request, study_id):
 
 
 def activity_list(request):
+    access_error = require_clinician(request)
+    if access_error:
+        return access_error
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     events = StudyEvent.objects.select_related('study')[:30]
